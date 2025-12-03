@@ -1,0 +1,198 @@
+syntax = "proto3";
+import "google/protobuf/timestamp.proto";
+
+package products.v2;
+
+// Category maps directly to the categories table.
+message Category {
+    string id = 1; // UUID
+    string name = 2;
+    string description = 3;
+    google.protobuf.Timestamp created_at = 4;
+    google.protobuf.Timestamp updated_at = 5;
+}
+
+// Tag maps directly to the tags table.
+message Tag {
+    string id = 1; // UUID
+    string name = 2;
+    google.protobuf.Timestamp created_at = 3;
+    google.protobuf.Timestamp updated_at = 4;
+}
+
+// These enums mirror the archive_status / privacy_status PostgreSQL enums.
+enum ArchiveStatus {
+    ARCHIVE_STATUS_UNSPECIFIED = 0;
+    ARCHIVED = 1;
+    ACTIVE = 2;
+}
+
+enum PrivacyStatus {
+    PRIVACY_STATUS_UNSPECIFIED = 0;
+    PRIVATE = 1;
+    PUBLIC = 2;
+}
+
+// Product maps closely to the products table, with relations
+// expanded into Category / Tag messages.
+message Product {
+    string id = 1; // UUID
+    string name = 2;
+    string description = 3;
+    double price = 4;
+
+    // Currency is kept from v1 even though it's not a DB column;
+    // your application layer can decide how to persist/derive it.
+    string currency = 5;
+
+    // Timestamps from the products table.
+    google.protobuf.Timestamp created_at = 6;
+    google.protobuf.Timestamp updated_at = 7;
+
+    // Foreign key to categories.id
+    string category_id = 8;
+
+    // Embedded category, when expanded.
+    Category category = 9;
+
+    // Tags attached to this product via product_tags.
+    repeated Tag tags = 10;
+
+    // Direct columns on products.
+    string image_id = 11;        // UUID (images table or external)
+    string refund_policy = 12;   // TEXT, default '30-day'
+
+    ArchiveStatus archive_status = 13;
+    PrivacyStatus privacy_status = 14;
+}
+
+// -------- Product RPC messages --------
+
+message GetProductRequest {
+    string id = 1; // UUID
+}
+
+message GetProductResponse {
+    Product product = 1;
+}
+
+message ListProductsRequest {
+    uint32 page_size = 1;
+    string page_token = 2;
+
+    // Optional filters that map cleanly to DB columns.
+    string category_id = 3;
+    ArchiveStatus archive_status_filter = 4;
+    PrivacyStatus privacy_status_filter = 5;
+}
+
+message ListProductsResponse {
+    repeated Product products = 1;
+    string next_page_token = 2;
+}
+
+message CreateProductRequest {
+    string name = 1;
+    string description = 2;
+    double price = 3;
+    string currency = 4;
+
+    string category_id = 5;
+    string image_id = 6;
+    string refund_policy = 7;
+
+    ArchiveStatus archive_status = 8;
+    PrivacyStatus privacy_status = 9;
+
+    // Tag IDs to associate via product_tags.
+    repeated string tag_ids = 10;
+}
+
+message CreateProductResponse {
+    Product product = 1;
+}
+
+message DeleteProductRequest {
+    string id = 1; // UUID
+}
+
+message DeleteProductResponse {
+    bool success = 1;
+}
+
+// -------- Category RPC messages --------
+
+message GetCategoryRequest {
+    string id = 1; // UUID
+}
+
+message GetCategoryResponse {
+    Category category = 1;
+}
+
+message ListCategoriesRequest {
+    uint32 page_size = 1;
+    string page_token = 2;
+}
+
+message ListCategoriesResponse {
+    repeated Category categories = 1;
+    string next_page_token = 2;
+}
+
+message CreateCategoryRequest {
+    string name = 1;
+    string description = 2;
+}
+
+message CreateCategoryResponse {
+    Category category = 1;
+}
+
+message DeleteCategoryRequest {
+    string id = 1; // UUID
+}
+
+message DeleteCategoryResponse {
+    bool success = 1;
+}
+
+// -------- Tag RPC messages --------
+
+message ListTagsRequest {
+    uint32 page_size = 1;
+    string page_token = 2;
+}
+
+message ListTagsResponse {
+    repeated Tag tags = 1;
+    string next_page_token = 2;
+}
+
+message CreateTagRequest {
+    string name = 1;
+}
+
+message CreateTagResponse {
+    Tag tag = 1;
+}
+
+// -------- Service --------
+
+service ProductService {
+    // Category operations
+    rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
+    rpc GetCategory(GetCategoryRequest) returns (GetCategoryResponse);
+    rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+    rpc DeleteCategory(DeleteCategoryRequest) returns (DeleteCategoryResponse);
+
+    // Tag operations
+    rpc CreateTag(CreateTagRequest) returns (CreateTagResponse);
+    rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
+
+    // Product operations
+    rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+    rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+    rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
+    rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
+}
